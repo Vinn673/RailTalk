@@ -14,19 +14,16 @@ const heading = byId('voice-heading');
 const copy = byId('voice-copy');
 const transcript = byId('transcript');
 const transcriptText = byId('transcript-text');
+const transcriptHint = byId('transcript-hint');
 const level = byId('voice-level');
 const meter = byId('kiosk-meter');
 const action = byId('voice-action');
 const actionText = byId('voice-action-text');
 const fallback = byId('demo-without-mic');
-const footnote = byId('voice-footnote');
 const errorBox = byId('voice-error');
-const serviceButtons = [...document.querySelectorAll('[data-service]')];
 const steps = [...document.querySelectorAll('[data-step]')];
 const resultContent = byId('result-content');
-const resultHeading = byId('result-heading');
-const resultPanel = resultHeading.closest('section');
-const currentExample = byId('current-example');
+const resultPanel = byId('result-heading').closest('section');
 const editor = byId('transcript-editor');
 const input = byId('transcript-input');
 const transcriptLabel = byId('transcript-label');
@@ -40,29 +37,22 @@ const playReply = byId('play-reply');
 const paymentFailureToggle = byId('toggle-payment-failure');
 
 const states = {
-  ready: ['Siap', 'Mau ke mana hari ini?', 'Sebutkan tujuanmu untuk mencari rute, titik transit, dan tarif.', 'Mulai panggilan'],
+  ready: ['Siap', 'Mau ke mana hari ini?', 'Tanya rute transit, pesan tiket KA Bandara, atau lakukan keduanya dalam satu panggilan.', 'Mulai panggilan'],
   opening: ['Siap', 'Membuka mikrofon', 'Izinkan akses mikrofon di browser untuk mulai.', 'Membuka mikrofon…'],
   listening: ['Mendengarkan', 'Silakan bicara', 'Bicara dengan tempo normal dan jelas (maks. 20 detik), lalu tekan Selesai bicara.', 'Selesai bicara'],
   finalizing: ['Memproses', 'Menyelesaikan transkrip', 'Tunggu transkrip final dari server.', 'Menyelesaikan transkrip…'],
   review: ['Konfirmasi', 'Sudah benar?', 'Periksa transkrip sebelum melanjutkan.', 'Konfirmasi & lanjut'],
   editing: ['Konfirmasi', 'Koreksi ucapanmu', 'Ubah kata yang belum sesuai, lalu konfirmasi.', 'Konfirmasi & lanjut'],
   processing: ['Memproses', 'Menyiapkan jawaban', 'Transkripsi selesai. RailTalk sedang mencari jawaban.', 'Menyiapkan jawaban…'],
-  result: ['Selesai', 'Ini hasilnya', 'Periksa jawaban atau lanjutkan dengan pertanyaan berikutnya.', 'Tanya lagi'],
-};
-
-const servicePrompts = {
-  ticket: ['Pesan tiket KA Bandara', 'Sebutkan tujuan, jam berangkat, dan jumlah tiket.'],
-  both: ['Tanya rute dan pesan tiket', 'Sebutkan tujuan perjalanan, jam berangkat KA Bandara, dan jumlah tiket.'],
+  result: ['Selesai', '', 'Periksa jawaban atau lanjutkan dengan pertanyaan berikutnya.', 'Tanya lagi'],
 };
 
 let phase = 'ready';
-let selectedService = 'route';
 let failPayment = kioskOptions.failPayment;
 let idleTimer;
 let microphone;
 let transcriptTimer;
 let resultTimer;
-let activeDemo;
 let shownWords = 0;
 let microphoneAttempt = 0;
 let audioRequest;
@@ -100,28 +90,18 @@ function updateStep(active) {
   }
 }
 
-function selectService(service) {
-  selectedService = service;
-  for (const button of serviceButtons) {
-    button.setAttribute('aria-pressed', String(button.dataset.service === service));
-  }
-}
-
 function armIdleTimer() {
   window.clearTimeout(idleTimer);
   if (kioskOptions.idleEnabled) idleTimer = window.setTimeout(resetSession, IDLE_TIMEOUT_SECONDS * 1000);
 }
 
 function resetSession() {
-  selectService('route');
   resetDemo();
   action.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
 
 audioStatus.hidden = !hasTtsEndpoint;
-byId('system-piper').textContent = hasTtsEndpoint ? 'Endpoint Piper dikonfigurasi.' : 'Menunggu integrasi Piper.';
-byId('system-mode').textContent = kioskOptions.mode === 'uji' ? 'Uji pengguna' : 'Demo';
 document.querySelector('.system-details').open = kioskOptions.debug;
 paymentFailureToggle.hidden = kioskOptions.mode === 'uji';
 paymentFailureToggle.setAttribute('aria-pressed', String(failPayment));
@@ -174,23 +154,21 @@ function setPhase(next) {
   document.body.dataset.phase = next;
   const [label, title, description, buttonText] = states[next];
   if (status.textContent !== label) status.textContent = label;
-  const ready = next === 'ready';
-  const prompt = ready ? servicePrompts[selectedService] : undefined;
-  heading.textContent = prompt?.[0] ?? title;
-  copy.textContent = prompt?.[1] ?? description;
+  heading.textContent = title;
+  heading.hidden = !title;
+  copy.textContent = description;
   actionText.textContent = buttonText;
-  resultHeading.textContent = next === 'result' ? 'Hasil layanan' : 'Panduan perjalanan';
-  resultPanel.hidden = next === 'ready';
+  resultPanel.hidden = next !== 'result';
   byId('mic-icon').toggleAttribute('hidden', !['ready', 'result'].includes(next));
   action.disabled = ['opening', 'finalizing', 'processing'].includes(next)
     || (next === 'review' && !transcriptText.textContent.trim());
-  for (const button of serviceButtons) button.disabled = !ready;
   level.hidden = !(next === 'listening' && microphone);
   transcript.hidden = ['ready', 'opening'].includes(next);
   transcriptText.hidden = next === 'editing';
   transcriptLabel.hidden = next === 'editing';
-  const transcriptKind = ['listening', 'finalizing'].includes(next) ? 'Transkrip parsial' : 'Transkrip final';
+  const transcriptKind = ['listening', 'finalizing'].includes(next) ? 'Transkrip parsial' : 'Transkrip suara';
   transcriptLabel.textContent = transcriptKind + { simulated: ' · Simulasi', mock: ' · Mock', live: '' }[asrMode];
+  transcriptHint.hidden = next !== 'review' || !/\bbesan\b[^.!?]*\btiket\b/i.test(transcriptText.textContent);
   editor.hidden = next !== 'editing';
   callOptions.hidden = next !== 'review';
   endCall.hidden = next === 'ready';
@@ -253,7 +231,7 @@ function renderTicket(data, mode = 'result') {
       checkout.startPayment(data);
     });
     const checkoutBar = node('div', null, 'ticket-checkout');
-    checkoutBar.append(checkoutButton, node('p', 'Konfirmasi pembayaran simulasi.'));
+    checkoutBar.append(checkoutButton);
     void QRCode.toCanvas(canvas, `RailTalk - SIMULASI - ${data.from} - ${data.to} - ${data.departure}`, {
       width: 112,
       margin: 2,
@@ -263,14 +241,6 @@ function renderTicket(data, mode = 'result') {
 
   ticket.append(main, stub);
   return ticket;
-}
-
-function renderExample() {
-  const demo = demoScenarios[selectedService];
-  currentExample.textContent = `“${demo.text}”`;
-  const sample = node('figure', null, 'sample');
-  sample.append(node('figcaption', 'Coba ucapkan'), node('blockquote', `“${demo.text}”`));
-  resultContent.replaceChildren(sample);
 }
 
 function closeMicrophone() {
@@ -285,10 +255,9 @@ function showError(text) {
 }
 
 function startDemo() {
-  showAsrMode('simulated');
-  activeDemo = demoScenarios[selectedService];
+  asrMode = 'simulated';
   shownWords = 0;
-  const words = activeDemo.text.split(' ');
+  const words = demoScenarios.route.text.split(' ');
   transcriptText.textContent = 'Menunggu transkrip simulasi…';
   setPhase('listening');
   action.focus();
@@ -312,15 +281,6 @@ function renderResponse(response) {
   setPhase('result');
   action.focus();
   void playReplyAudio(replyText.textContent);
-}
-
-function showAsrMode(mode) {
-  asrMode = mode;
-  document.querySelector('.simulation-label').textContent = {
-    simulated: 'Mode simulasi',
-    mock: 'ASR mock · tiket simulasi',
-    live: 'ASR live · tiket simulasi',
-  }[mode];
 }
 
 function closeAsrSocket() {
@@ -408,7 +368,7 @@ function openAsrSession(attempt) {
             fail(new Error('Format audio WebSocket ASR tidak didukung.'));
             return;
           }
-          showAsrMode(message.mock ? 'mock' : 'live');
+          asrMode = message.mock ? 'mock' : 'live';
           socket.send(JSON.stringify({ type: 'start', partial_every_s: 1 }));
         } else if (message.type === 'started') {
           started = true;
@@ -442,7 +402,6 @@ async function startWithMic() {
         closeMicrophone();
         level.hidden = true;
         showError('Mikrofon terputus. Sesi ini tetap bisa diselesaikan sebagai simulasi.');
-        footnote.textContent = 'Mode simulasi tanpa mikrofon';
       },
       hasAsrEndpoint ? (payload) => {
         if (attempt === microphoneAttempt && phase === 'listening') asrSocket?.send(payload);
@@ -453,12 +412,10 @@ async function startWithMic() {
       return;
     }
     microphone = opened;
-    footnote.textContent = 'Audio tetap di browser.';
     if (!hasAsrEndpoint) {
       startDemo();
       return;
     }
-    footnote.textContent = 'Audio dikirim ke server ASR.';
     transcriptText.textContent = 'Menunggu transkrip dari server…';
     setPhase('listening');
     action.focus();
@@ -480,7 +437,7 @@ function finishSpeech() {
     else failAsr('Koneksi WebSocket ASR terputus.');
     return;
   }
-  transcriptText.textContent = activeDemo.text;
+  transcriptText.textContent = demoScenarios.route.text;
   setPhase('review');
   action.focus();
 }
@@ -525,19 +482,17 @@ function resetDemo() {
   firstPartial.textContent = '-';
   finalization.textContent = '-';
   rtf.textContent = '-';
-  showAsrMode('simulated');
+  asrMode = 'simulated';
   stopReplyAudio();
   checkout.clear();
   reply.hidden = true;
   replyText.textContent = '';
-  activeDemo = undefined;
   shownWords = 0;
   input.value = '';
   fallback.hidden = true;
   transcriptText.textContent = '';
   showError('');
-  footnote.textContent = 'Audio tetap di browser.';
-  renderExample();
+  resultContent.replaceChildren();
   setPhase('ready');
   armIdleTimer();
 }
@@ -570,17 +525,9 @@ replyAudio.addEventListener('ended', () => { audioStatus.textContent = ''; });
 fallback.addEventListener('click', () => {
   showError('');
   fallback.hidden = true;
-  footnote.textContent = 'Mode simulasi tanpa mikrofon';
   startDemo();
 });
 
-for (const button of serviceButtons) {
-  button.addEventListener('click', () => {
-    selectService(button.dataset.service);
-    renderExample();
-    setPhase('ready');
-  });
-}
 document.querySelector('.station-brand').addEventListener('click', (event) => {
   event.preventDefault();
   resetSession();
@@ -593,6 +540,8 @@ window.addEventListener('pagehide', () => {
   window.clearTimeout(idleTimer);
 });
 window.addEventListener('pageshow', armIdleTimer);
-renderExample();
+byId('utterance-examples').replaceChildren(
+  ...Object.values(demoScenarios).map(({ text }) => node('li', `“${text}”`)),
+);
 setPhase('ready');
 armIdleTimer();
