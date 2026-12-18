@@ -4,21 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Kiosk suara RailTalk untuk tiket KA Bandara dan rute transit Dukuh Atas.">
-    <title>RailTalk | Kiosk suara</title>
+    <title>RailTalk</title>
+    <link rel="icon" type="image/jpeg" href="/assets/foto/RailTalk.jpeg">
   </head>
   <body class="kiosk-page">
     <div class="station-shell">
       <header class="station-header">
         <a class="station-brand" href="#layanan" aria-label="RailTalk, halaman layanan">RailTalk</a>
-        <div class="station-header-info">
-          <span class="station-location">Dukuh Atas / BNI City</span>
-          <span class="simulation-label">Mode simulasi</span>
-        </div>
-        <nav class="station-nav" aria-label="Menu utama">
-          <button type="button" data-service="route" aria-pressed="true">Tanya rute transit</button>
-          <button type="button" data-service="ticket" aria-pressed="false">Pesan tiket KA Bandara</button>
-          <button type="button" data-service="both" aria-pressed="false">Tanya rute dan pesan tiket</button>
-        </nav>
       </header>
 
       <main>
@@ -37,6 +29,7 @@
               <div class="transcript" id="transcript" hidden>
                 <p class="field-label" id="transcript-label">Transkrip</p>
                 <p id="transcript-text"></p>
+                <p class="message" id="transcript-hint" hidden>Kalau ingin memesan tiket, pilih Edit teks dan ubah “besan” menjadi “pesan”.</p>
                 <div class="transcript-editor" id="transcript-editor" hidden>
                   <label for="transcript-input">Koreksi transkrip</label>
                   <textarea id="transcript-input" rows="3" maxlength="300"></textarea>
@@ -47,8 +40,8 @@
             <div class="voice-controls">
               <div class="journey-bar">
                 <div class="journey-example">
-                  <p class="field-label">Contoh ucapan</p>
-                  <p id="current-example">“Dari Dukuh Atas mau ke Bogor, transit di mana dan tarifnya berapa?”</p>
+                  <p class="field-label" id="examples-label">Contoh ucapan</p>
+                  <ul id="utterance-examples" aria-labelledby="examples-label"></ul>
                 </div>
                 <button class="button button--primary voice-button" id="voice-action" type="button">
                   <svg id="mic-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -73,10 +66,9 @@
 
           <section class="result-panel" aria-labelledby="result-heading" hidden>
             <div class="result-top">
-              <h2 id="result-heading">Panduan perjalanan</h2>
+              <h2 id="result-heading">Hasil layanan</h2>
             </div>
-            <section class="spoken-reply" id="reply" aria-labelledby="reply-heading" hidden>
-              <h3 id="reply-heading">Jawaban RailTalk</h3>
+            <div class="spoken-reply" id="reply" hidden>
               <p id="reply-text" role="status"></p>
               <div class="reply-controls">
                 <button class="button" type="button" id="play-reply" hidden aria-describedby="reply-audio-status">
@@ -88,7 +80,7 @@
                 <span id="reply-audio-status" role="status" hidden></span>
               </div>
               <audio id="reply-audio" preload="none" hidden></audio>
-            </section>
+            </div>
             <div id="result-content"></div>
           </section>
         </div>
@@ -140,15 +132,12 @@
       </main>
 
       <footer class="station-footer">
-        <p id="voice-footnote">Audio tetap di browser.</p>
         <details class="system-details">
           <summary>Status sistem</summary>
           <dl class="metrics">
-            <div><dt>Mode kiosk</dt><dd id="system-mode"></dd></div>
             <div><dt>Latensi transkrip parsial pertama</dt><dd id="first-partial-latency">-</dd></div>
             <div><dt>Latensi finalisasi</dt><dd id="finalization-latency">-</dd></div>
             <div><dt>RTF</dt><dd id="system-rtf">-</dd></div>
-            <div><dt>Balasan suara</dt><dd id="system-piper"></dd></div>
           </dl>
           <button class="button" id="toggle-payment-failure" type="button" aria-pressed="false">Simulasikan pembayaran gagal</button>
         </details>
