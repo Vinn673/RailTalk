@@ -2,94 +2,95 @@
 
 RailTalk adalah prototipe layanan mandiri berbasis suara untuk penumpang di hub Dukuh Atas dan BNI City. Pengguna dapat bertanya tentang rute KRL, MRT, dan LRT atau mencoba pemesanan tiket KA Bandara. Kiosk berjalan di browser desktop. Jadwal, tarif, QR, pembayaran, cetak, dan pengiriman tiket pada alur demo bersifat simulasi.
 
-## Persiapan di Windows
+## Menjalankan RailTalk di Windows
 
-Siapkan Git, Node.js 20.19+ pada seri 20 atau Node.js 22.12 ke atas, dan Python 3.10. Panduan ini memakai **Command Prompt (CMD)** dan sudah diuji dengan Python 3.10. Gunakan browser desktop dengan akses mikrofon, misalnya Chrome.
+Frontend Vite dan backend Python berjalan di dua jendela **Command Prompt (CMD)** pada laptop yang sama. Backend memakai Whisper untuk mengenali ucapan dari mikrofon dan Piper untuk membacakan jawaban.
 
-Clone repo dari folder tempat menyimpan proyek, lalu masuk ke folder hasil clone.
+Siapkan **Git**, **Python 3.10**, **Node.js 20.19+ pada seri 20 atau Node.js 22.12+**, dan browser desktop yang bisa mengakses mikrofon, seperti Chrome. Siapkan koneksi internet untuk instalasi dan unduhan model pertama.
+
+### 1. Unduh proyek
+
+Buka CMD di folder tempat kamu ingin menyimpan proyek, lalu jalankan perintah berikut.
 
 ```cmd
-git clone https://github.com/Vinn673/TransitVoice.git
-cd TransitVoice
+git clone https://github.com/Vinn673/RailTalk.git
+cd RailTalk
 ```
 
-Jika repo sudah di-clone, buka folder yang sama dan ambil versi terbaru dari branch yang hendak diuji. Untuk menguji PR integrasi sebelum masuk ke `main`, jalankan `git fetch origin` lalu `git switch --track origin/feature/fix-integrasi-asr` jika branch tersebut belum ada secara lokal.
+Kalau repo sudah ada di laptopmu, buka folder yang sama dan jalankan `git switch main` lalu `git pull --ff-only origin main` untuk mengambil versi terbaru.
 
-Jalankan langkah selanjutnya dari root repo, yaitu folder yang berisi `package.json`, `asr/`, dan `logic/`.
+Jalankan perintah berikutnya dari folder proyek yang berisi `package.json`, `asr/`, dan `logic/`. Untuk membuka CMD langsung di folder itu, buka foldernya di File Explorer, ketik `cmd` di bilah alamat, lalu tekan Enter.
 
-### Pasang dependensi dan model sekali per laptop
+### 2. Pasang dependensi frontend
 
 ```cmd
 node --version
-python --version
 npm ci
-python -m venv asr\.venv
+```
+
+### 3. Pasang dependensi backend dan unduh model suara Piper
+
+Buat virtual environment Python dan pasang dependensi ASR serta logika layanan.
+
+```cmd
+py -3.10 -m venv asr\.venv
 asr\.venv\Scripts\python.exe -m pip install -r asr/requirements.txt -r logic/requirements.txt
+```
+
+Jika perintah `py` tidak tersedia, cek `python --version`. Jika hasilnya Python 3.10, gunakan `python -m venv asr\.venv` untuk membuat virtual environment.
+
+Unduh model suara Indonesia dari folder proyek.
+
+```cmd
 asr\.venv\Scripts\python.exe -m piper.download_voices id_ID-news_tts-medium --download-dir asr/voices
 ```
 
-Jika `python --version` menunjukkan versi lain, gunakan executable Python 3.10 untuk membuat virtual environment. Misalnya, pakai `py -3.10 -m venv asr\.venv` jika Python Launcher tersedia. Perintah berikutnya tetap memakai Python dari `asr\.venv`.
+Pastikan file `id_ID-news_tts-medium.onnx` dan `id_ID-news_tts-medium.onnx.json` tersedia di `asr/voices/`. Whisper mengunduh model `small` secara otomatis pada langkah 5 saat backend pertama kali dijalankan.
 
-Unduhan Piper menyimpan model suara Indonesia dan file konfigurasinya di `asr/voices/`. Model Whisper `small` diunduh otomatis saat backend pertama kali dijalankan dalam mode live, sekitar **486 MB**. Koneksi internet diperlukan untuk unduhan awal.
+### 4. Atur koneksi frontend ke backend
 
-### Atur alamat frontend
-
-Buat file **`.env.local`** di root proyek. Di CMD, kamu bisa membukanya dengan `notepad .env.local`. Simpan dengan nama persis `.env.local` dan isi:
+Dari folder yang berisi `package.json`, jalankan `notepad .env.local`. Pilih **Yes** jika Notepad meminta izin membuat file. Tempel dua baris ini dan simpan.
 
 ```env
 VITE_ASR_WS_URL=ws://127.0.0.1:8000/ws/asr
 VITE_TTS_URL=http://127.0.0.1:8000/tts
 ```
 
-Kedua alamat menunjuk ke backend di laptop yang sama. Git mengabaikan `.env.local`, `asr/.venv/`, dan model suara di `asr/voices/`, jadi setiap laptop menyiapkannya sendiri. Restart Vite setelah mengubah `.env.local`.
+Kalau muncul dialog **Save As**, pilih **All files** dan gunakan nama persis `.env.local`. Alamat WebSocket digunakan untuk transkripsi, sedangkan alamat HTTP digunakan untuk jawaban suara. Keduanya menunjuk ke backend pada port `8000` di laptop yang sama. Setiap laptop perlu file `.env.local` sendiri. Jika Vite sudah berjalan saat file ini diubah, hentikan Vite dengan `Ctrl+C`, lalu jalankan kembali.
 
-## Menjalankan RailTalk
-
-Buka dua jendela CMD dari root proyek.
-
-### Terminal 1 — Backend live
+### 5. Jalankan backend di CMD pertama
 
 ```cmd
 asr\.venv\Scripts\python.exe -m asr.server --voice asr\voices\id_ID-news_tts-medium.onnx
 ```
 
-Tunggu sampai terminal menampilkan **Model siap** dan **Uvicorn running on http://127.0.0.1:8000**. Biarkan terminal ini tetap terbuka. Kamu juga bisa membuka [status backend](http://127.0.0.1:8000/health). Nilai `"mock": false` menunjukkan bahwa backend menggunakan Whisper. Piper memuat model suaranya saat pertama kali menerima permintaan balasan suara.
+Saat pertama dijalankan, server akan mengunduh model Whisper sekitar **486 MB**. Tunggu sampai muncul **Model siap** dan **Uvicorn running on http://127.0.0.1:8000**. Biarkan CMD ini tetap terbuka.
 
-### Terminal 2 — Frontend
+Buka [status backend](http://127.0.0.1:8000/health). Nilai `"status": "ok"` dan `"mock": false` menunjukkan backend siap untuk transkripsi live. Piper memuat model suara saat permintaan jawaban suara pertama diterima.
+
+### 6. Jalankan frontend di CMD kedua
+
+Buka jendela CMD kedua di folder proyek yang sama. Biarkan CMD backend tetap berjalan.
 
 ```cmd
 npm run dev
 ```
 
-Buka alamat **Local** yang ditampilkan Vite, biasanya [http://localhost:5173/](http://localhost:5173/). Izinkan akses mikrofon saat browser memintanya.
+Buka alamat **Local** yang ditampilkan Vite, biasanya [http://localhost:5173/](http://localhost:5173/). Jika Vite menggunakan port lain karena `5173` sedang dipakai, buka alamat yang dicetak di terminal.
 
-### Uji alur dari suara ke jawaban
+### 7. Coba dari suara sampai jawaban
 
-1. Pilih **Tanya rute transit** dan tekan **Mulai panggilan**. Setelah frontend tersambung, label kiosk menampilkan **ASR live**.
-2. Ucapkan *“Dari Stasiun Dukuh Atas mau ke Bogor, transit di mana?”*, lalu klik **Selesai bicara**. Tunggu sampai transkrip final tampil.
-3. Periksa hasilnya. Untuk menguji koreksi, klik **Edit teks** dan ketik `Dari Dukuh Atas ke Halim`.
-4. Klik **Konfirmasi & lanjut**. Kartu hasil harus mengikuti teks yang dikonfirmasi. Jika kamu mengeditnya ke Halim, kartu harus menampilkan Halim.
-5. Piper membacakan jawaban setelah konfirmasi. Jika browser meminta interaksi untuk memulai audio, gunakan tombol **Dengarkan jawaban**.
+1. Klik **Mulai panggilan**, lalu izinkan akses mikrofon saat browser memintanya.
+2. Ucapkan *“Dari Dukuh Atas mau ke Bogor, transit di mana dan tarifnya berapa?”* Kamu bisa melihat teks sementara di kotak **Transkrip parsial** saat hasilnya tersedia.
+3. Klik **Selesai bicara**. Tunggu sampai layar **Sudah benar?** menampilkan **Transkrip suara**.
+4. Periksa ucapan yang tertangkap. Jika ada kata yang keliru, gunakan **Edit teks** atau **Ucapkan ulang**. Lalu klik **Konfirmasi & lanjut**.
+5. Periksa kartu rute dan dengarkan balasan Piper. Jika browser meminta klik untuk memutar audio, gunakan **Dengarkan jawaban**.
 
-Untuk melihat transkrip parsial, ucapkan pertanyaan yang cukup panjang sebelum menekan **Selesai bicara**. Buka kiosk dengan `?debug=1` untuk melihat Latency/RTF yang diterima dari backend.
+Untuk mencoba tiket, ucapkan *“Pesan dua tiket kereta bandara dari BNI City ke Soekarno Hatta jam setengah lima sore.”* Jika pemesanan dikenali, kartu tiket, QR simulasi, dan tombol **Saya sudah bayar** akan tampil. Pembayaran, pencetakan, dan pengiriman tiket di RailTalk bersifat simulasi.
 
-## Mode pengujian
+Saat akan membuka kembali proyek di laptop yang sudah disiapkan, ulangi **langkah 5 dan 6**. Hentikan masing-masing proses dengan `Ctrl+C` di CMD terkait setelah selesai.
 
-| Mode | Cara menjalankan | Yang bisa diuji |
-| --- | --- | --- |
-| **Live** | Jalankan dua terminal seperti di atas. | Pengenalan ucapan Whisper, koreksi transkrip, hasil rute atau tiket, dan balasan Piper. |
-| **Backend mock** | Hentikan backend dengan `Ctrl+C`, lalu jalankan perintah di bawah. Frontend tetap memakai `.env.local` yang sama. | Koneksi WebSocket, alur koreksi teks, hasil dari logika backend, dan suara Piper. |
-| **Demo UI** | Kosongkan `VITE_ASR_WS_URL` dan `VITE_TTS_URL` di `.env.local`, lalu restart Vite. | Tampilan kiosk dan alur simulasi tanpa server Python. |
-
-Perintah backend mock:
-
-```cmd
-asr\.venv\Scripts\python.exe -m asr.server --mock --voice asr\voices\id_ID-news_tts-medium.onnx
-```
-
-Di mode mock, transkrip berbentuk `[mock] ucapan … detik`. Klik **Edit teks** dan ganti dengan pertanyaan lengkap seperti `Dari Dukuh Atas ke Halim` sebelum konfirmasi. Metrik mock berguna untuk menguji koneksi dan tampilan, sedangkan evaluasi performa ASR memakai mode live.
-
-Untuk uji tiket, coba pertanyaan *“Pesan dua tiket kereta bandara dari BNI City ke Soekarno Hatta jam setengah lima sore.”* Setelah kartu dan QR simulasi tampil, **Saya sudah bayar** membuka verifikasi simulasi, lalu pengguna bisa memilih cetak atau kirim simulasi. **Selesai** menutup sesi.
+## Opsi pengujian saat backend berjalan
 
 | Parameter URL | Fungsi |
 | --- | --- |
@@ -103,8 +104,8 @@ Untuk uji tiket, coba pertanyaan *“Pesan dua tiket kereta bandara dari BNI Cit
 | Gejala | Yang perlu dicek |
 | --- | --- |
 | Terminal masih di **Memuat faster-whisper small int8** | Tunggu unduhan pertama selesai. Peringatan Hugging Face soal symlink Windows atau login bisa muncul saat unduhan berjalan. Jika unduhan tampak tertahan, hentikan backend dengan `Ctrl+C`, jalankan `set HF_HUB_DISABLE_XET=1` di CMD yang sama, lalu jalankan ulang perintah backend. [Pengaturan Hugging Face](https://huggingface.co/docs/huggingface_hub/en/package_reference/environment_variables#hfhubdisablexet) |
-| Kiosk menampilkan transkrip **Mock** | Hentikan backend mock dan jalankan perintah live tanpa `--mock`. |
-| Kiosk tetap memakai demo atau WebSocket gagal tersambung | Cek [status backend](http://127.0.0.1:8000/health), nama file `.env.local`, dan nilai `VITE_ASR_WS_URL`. Restart Vite jika konfigurasi baru saja diubah. |
+| Status backend menampilkan `"mock": true` | Hentikan proses backend di CMD dengan `Ctrl+C`, lalu jalankan perintah persis seperti di langkah 5. |
+| WebSocket gagal tersambung atau ucapan tidak ditranskrip | Pastikan [status backend](http://127.0.0.1:8000/health) bisa dibuka. Cek nama file `.env.local` dan nilai `VITE_ASR_WS_URL`, lalu restart Vite. |
 | Mikrofon tidak terbaca | Izinkan mikrofon pada pengaturan situs, pilih input yang benar, lalu mulai ulang panggilan. |
 | Jawaban teks muncul tapi suara belum keluar | Cek `VITE_TTS_URL`, pastikan perintah backend menyertakan `--voice` yang benar, lalu lihat status di kotak jawaban. Gunakan **Dengarkan jawaban** jika autoplay diblokir. |
 
@@ -112,13 +113,12 @@ Untuk uji tiket, coba pertanyaan *“Pesan dua tiket kereta bandara dari BNI Cit
 
 ```cmd
 npm run build
-npm run preview
 ```
 
 | Lokasi | Isi |
 | --- | --- |
 | [index.html](index.html), [src/kiosk/](src/kiosk/) | UI kiosk, transkrip, konfirmasi, kartu hasil, dan checkout simulasi. |
-| [src/services/](src/services/) | Klien WebSocket, klien TTS, dan data demo. |
+| [src/services/](src/services/) | Klien WebSocket dan TTS yang menghubungkan antarmuka ke backend. |
 | [asr/server.py](asr/server.py) | Backend FastAPI yang melayani `/health`, `/ws/asr`, dan `/tts`. |
 | [logic/](logic/) | Pengenalan maksud, detail permintaan, dan pencarian jawaban rute atau tiket. |
 | [recorder.html](recorder.html) | Perekam cadangan melalui Vite dev server. |
